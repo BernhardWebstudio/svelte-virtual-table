@@ -306,6 +306,7 @@
 		max-height: 100vh;
 		box-sizing: border-box;
 		display: block;
+		border-collapse: initial;
 		/* table-layout: fixed; */
 	}
 	table :is(thead, tfoot, tbody) {
