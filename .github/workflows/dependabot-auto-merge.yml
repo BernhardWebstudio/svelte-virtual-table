@@ -1,0 +1,56 @@
+name: Dependabot auto-merge
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  actions: read
+  checks: read
+  contents: write
+  pull-requests: write
+  statuses: read
+
+jobs:
+  dependabot-auto-merge:
+    name: dependabot-auto-merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]'
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Only patch and minor updates are merged; major updates stay open for review.
+      - name: Wait for the other checks, then merge
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          OWN_CHECK: dependabot-auto-merge
+        run: |
+          # give the other workflows time to register their checks
+          sleep 60
+          while true; do
+            # exits non-zero while checks are pending or failed, so judge the output instead
+            checks=$(gh pr checks "$PR_URL" --json name,bucket || true)
+            # this job is always listed; if it is not, the query itself failed
+            if ! jq -e --arg own "$OWN_CHECK" 'any(.[]; .name == $own)' <<<"$checks" >/dev/null; then
+              echo "Could not read the checks, retrying..."
+            elif jq -e 'any(.[]; .bucket == "fail" or .bucket == "cancel")' <<<"$checks" >/dev/null; then
+              echo "::warning::Another check failed, not merging."
+              exit 0
+            elif jq -e --arg own "$OWN_CHECK" 'all(.[] | select(.name != $own); .bucket == "pass" or .bucket == "skipping")' <<<"$checks" >/dev/null; then
+              break
+            fi
+            sleep 30
+          done
+          gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
