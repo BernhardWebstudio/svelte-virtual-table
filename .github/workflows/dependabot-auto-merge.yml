@@ -53,4 +53,12 @@ jobs:
             fi
             sleep 30
           done
-          gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+          # retry: merging fails while another PR is being merged into the same base branch
+          for attempt in 1 2 3 4 5; do
+            if gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::Could not merge. On a conflict, Dependabot rebases the PR, which starts this workflow again."
+          exit 1
