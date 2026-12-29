@@ -45,7 +45,7 @@
 		"@sveltejs/adapter-auto": "^4.0.0",
 		"@sveltejs/adapter-static": "^3.0.8",
 		"@sveltejs/kit": "^2.5.27",
-		"@sveltejs/package": "^2.3.7",
+		"@sveltejs/package": "^4.0.1",
 		"@sveltejs/vite-plugin-svelte": "^5.0.3",
 		"@types/eslint": "9.6.1",
 		"eslint": "^9.20.1",
